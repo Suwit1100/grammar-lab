@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base {
+ html { -webkit-tap-highlight-color: transparent; }
+ body {@apply bg-canvas text-ink font-sans antialiased; line-height:1.6;}
+ button, input, select {font:inherit;}
+ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { @apply outline outline-2 outline-offset-2 outline-brand; }
+ button:disabled {@apply cursor-not-allowed opacity-45;}
+}
+@layer components {
+ .panel {@apply rounded-2xl border border-slate-200 bg-white p-4 sm:p-5; box-shadow:0 2px 8px rgba(23,38,56,.025);}
+ .btn {@apply min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors;}
+ .primary {@apply btn bg-brand text-white hover:bg-blue-800;}
+ .secondary {@apply btn border border-slate-200 bg-white text-ink hover:bg-slate-50;}
+ .quiet {@apply btn text-slate-600 hover:bg-slate-100;}
+ .pill {@apply inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600;}
+ .label {@apply text-xs font-semibold tracking-wide text-slate-500;}
+ .progress-track {@apply h-1.5 overflow-hidden rounded-full bg-slate-100;}
+ .progress-fill {@apply h-full rounded-full bg-brand transition-all;}
+ .field {@apply w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm;}
+}
+.safe-bottom {padding-bottom: max(8px, env(safe-area-inset-bottom));}
+.explanation {white-space:pre-wrap; overflow-wrap:anywhere;}
+
+/* Tutor-priority topic cards: light red, accessible dark text. */
+.priority-card {background:#fff1f2!important;border-color:#f5b8be!important;color:#7f1d1d;}
+.priority-card:hover {background:#ffe4e6!important;border-color:#e98d99!important;}
+.priority-card .progress-fill {background:#be123c;}
+.priority-icon {background:#ffe4e6!important;color:#be123c!important;}
+.priority-label {display:inline-block;margin-top:4px;color:#9f1239;font-size:11px;font-weight:600;}

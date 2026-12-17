@@ -1,0 +1,1 @@
+export default {content:['./index.html','./src/**/*.{vue,js}'],theme:{extend:{colors:{ink:'#172638',brand:'#285fce',muted:'#64748b',canvas:'#f4f7fb'},fontFamily:{sans:['system-ui','-apple-system','BlinkMacSystemFont','Segoe UI','Tahoma','sans-serif']}}},plugins:[]}
