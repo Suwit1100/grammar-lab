@@ -1,7 +1,10 @@
 import json,random,re,collections,pathlib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 P=ROOT/'src/data/question-bank.json'
-b=json.loads(P.read_text()); b['questions']=[q for q in b['questions'] if not q['id'].startswith('GL2-')]
+b=json.loads(P.read_text())
+if b['meta'].get('protected_topic_ids'):
+    raise SystemExit('The V1.2 question bank is protected; do not regenerate it with expand_bank.py.')
+b['questions']=[q for q in b['questions'] if not q['id'].startswith('GL2-')]
 rng=random.Random(6712)
 # Each rule: sentence frame, expected answer, three distractors, Thai rationale.
 # Context slots vary independently across naturally compatible nouns and names.

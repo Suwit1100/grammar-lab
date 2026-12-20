@@ -11,4 +11,5 @@ const server=http.createServer((req,res)=>{
  res.end(req.method==='HEAD'?undefined:html)
 })
 server.on('error',e=>{console.error(e.message);process.exitCode=1})
-server.listen(port,'0.0.0.0',()=>{console.log(`Grammar Lab: http://localhost:${port}`);for(const list of Object.values(os.networkInterfaces()))for(const n of list||[])if(n.family==='IPv4'&&!n.internal)console.log(`Mobile / LAN: http://${n.address}:${port}`);console.log('Ctrl+C to stop. Use only on a trusted local network.')})
+function networkLists(){try{return Object.values(os.networkInterfaces())}catch{return []}}
+server.listen(port,'0.0.0.0',()=>{console.log(`Grammar Lab: http://localhost:${port}`);for(const list of networkLists())for(const n of list||[])if(n.family==='IPv4'&&!n.internal)console.log(`Mobile / LAN: http://${n.address}:${port}`);console.log('Ctrl+C to stop. Use only on a trusted local network.')})
