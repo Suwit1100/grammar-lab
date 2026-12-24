@@ -86,3 +86,34 @@ test('old history and in-progress sessions still resolve to the original items o
  saved.session.answers=saved.session.ids.map(id=>combinedLookup[id].correct_answer);
  assert.equal(percent(finish(saved,saved.session,combinedLookup)),100);
 })
+
+test('explicit mixed topics work without learned marks, and empty selection never starts',()=>{
+ const s=fresh(), cfg={mode:'mixed',mixedTopics:['tenses','pronouns'],count:20}
+ const items=pool(questions,topics,s,cfg)
+ assert.equal(items.length,340)
+ assert(items.every(q=>q.assessment_enabled&&cfg.mixedTopics.includes(q.topic_id)))
+ assert.equal(pool(questions,topics,s,{...cfg,mixedTopics:[]}).length,0)
+ assert.equal(pool(questions,topics,s,{...cfg,learnedOnly:true}).length,0)
+ s.learned=['tenses_pp']
+ assert(pool(questions,topics,s,{...cfg,learnedOnly:true}).every(q=>q.subtopic_id==='tenses_pp'))
+ const ses=makeSession(items,cfg,()=>0.5)
+ assert.equal(ses.ids.length,20)
+ assert.equal(new Set(ses.ids).size,20)
+ assert.equal(ses.ids.filter(id=>lookup[id].topic_id==='tenses').length,10)
+ assert.equal(ses.ids.filter(id=>lookup[id].topic_id==='pronouns').length,10)
+ recordSeen(s,ses.ids[0])
+ assert(!pool(questions,topics,s,{...cfg,unseen:true}).some(q=>q.id===ses.ids[0]))
+ s.session=ses
+ assert.deepEqual(load({getItem:()=>JSON.stringify(s)}),s)
+ ses.answers=ses.ids.map(id=>lookup[id].correct_answer)
+ assert.equal(percent(finish(s,ses,lookup)),100)
+})
+
+test('mixed sampling uses remaining topics when a selected group has fewer questions',()=>{
+ const cfg={mode:'mixed',mixedTopics:['tenses','pronouns'],count:10}
+ const items=[...questions.filter(q=>q.topic_id==='tenses').slice(0,1),...questions.filter(q=>q.topic_id==='pronouns').slice(0,12)]
+ const session=makeSession(items,cfg,()=>0.5)
+ assert.equal(session.ids.length,10)
+ assert(session.ids.includes(items[0].id))
+ assert.equal(new Set(session.ids).size,10)
+})
