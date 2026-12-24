@@ -18,6 +18,10 @@ const hasCurrentMastery=id=>mastery(state.value,id,activeIds)
 const state=ref(load(localStorage)), page=ref('home'), search=ref(''), activeTopic=ref(null), result=ref(null), showAllAnswers=ref(false), notice=ref(''), storageError=ref(false), showHint=ref(false), importInput=ref(null)
 const config=ref({mode:'practice',topic:'',subtopic:'',count:10,strict:true,unseen:false,label:''})
 const subtopics=computed(()=>activeTopic.value?.subtopics||[])
+const subtopicSelection=ref([])
+const selectableSubtopics=computed(()=>subtopics.value.filter(s=>s.grammar_practice_count>0))
+function selectSubtopics(ids){subtopicSelection.value=[...ids]}
+
 const available=computed(()=>pool(questions,topics,state.value,config.value))
 const mixedOptions=computed(()=>[...priorityTopics,...topics.filter(t=>!isPriority(t.id))])
 const mixedSelected=computed(()=>config.value.mixedTopics||[])
@@ -46,11 +50,18 @@ watch(state,()=>{try{localStorage.setItem(STORE_KEY,JSON.stringify(state.value))
 watch(page,()=>{window.scrollTo(0,0);notice.value='';showHint.value=false})
 onMounted(()=>{if(session.value&&session.value.ids.some(id=>!lookup[id]))state.value.session=null})
 function go(p){page.value=p;window.scrollTo(0,0)}
-function openTopic(t){activeTopic.value=t;config.value={mode:'practice',topic:t.id,subtopic:'',count:10,strict:true,unseen:false,label:t.name};go('topic')}
+function openTopic(t){activeTopic.value=t;subtopicSelection.value=[];config.value={mode:'practice',topic:t.id,subtopic:'',count:10,strict:true,unseen:false,label:t.name};go('topic')}
 function openSetup(mode){activeTopic.value=null;config.value={mode,topic:'',subtopic:'',count:10,strict:false,unseen:mode==='mixed',label:modeName[mode],...(mode==='mixed'?{mixedTopics:[],learnedOnly:false}:{})};go('setup')}
 function setMode(m){config.value.mode=m;config.value.unseen=m==='assessment'||m==='mixed'}
-function chooseSub(s){config.value.subtopic=s.id;config.value.label=`${activeTopic.value.name} / ${s.name}`;go('setup')}
-function chooseAll(){config.value.subtopic='';config.value.label=activeTopic.value.name;go('setup')}
+function chooseSub(s){delete config.value.subtopicIds;config.value.subtopic=s.id;config.value.label=`${activeTopic.value.name} / ${s.name}`;go('setup')}
+function chooseSelected(){
+ const chosen=selectableSubtopics.value.filter(s=>subtopicSelection.value.includes(s.id))
+ if(!chosen.length)return
+ config.value.subtopicIds=chosen.map(s=>s.id)
+ config.value.subtopic=chosen.length===1?chosen[0].id:''
+ config.value.label=activeTopic.value.name+' / '+chosen.map(s=>s.name).join(' + ')
+ go('setup')
+}
 function toggleLearn(s){const a=state.value.learned;state.value.learned=a.includes(s.id)?a.filter(id=>id!==s.id):[...a,s.id]}
 function subProgress(s){return questions.filter(q=>q.subtopic_id===s.id&&q.grammar_practice_enabled&&state.value.seen.includes(q.id)).length}
 function topicProgress(t){return t.subtopics.filter(s=>s.grammar_practice_count>0&&state.value.learned.includes(s.id)).length}
@@ -91,8 +102,17 @@ const navActive=computed(()=>['topic','setup'].includes(page.value)?'topics':pag
    </template>
    <template v-else-if="page==='topic'&&activeTopic">
     <button class="quiet !px-0" @click="go('topics')"><Icon name="back" :size="18"/> หัวข้อทั้งหมด</button><div><p class="label">GRAMMAR TOPIC <span v-if="isPriority(activeTopic.id)" class="priority-label ml-2">ติวเตอร์แนะนำ</span></p><h1 class="mt-1 text-2xl font-bold">{{activeTopic.name}}</h1><p class="text-sm text-slate-500">{{names[activeTopic.id]}}</p></div><section class="panel"><div class="flex items-center gap-2 text-brand"><Icon name="book" :size="19"/><h2 class="font-semibold">หลักที่ควรทบทวน</h2></div><p class="mt-2 text-sm text-slate-600">{{notes[activeTopic.id]}}</p><p class="mt-2 text-xs text-slate-500">สรุปเบื้องต้น ไม่ใช่บทเรียนฉบับเต็ม</p></section>
-    <div class="flex items-center justify-between"><h2 class="font-bold">เลือกหัวข้อย่อย</h2><button class="text-sm font-semibold text-brand" :disabled="!activeTopic.grammar_practice_count" @click="chooseAll">ฝึกรวมเรื่องนี้</button></div>
-    <div v-for="s in subtopics" :key="s.id" class="panel !p-3.5"><div class="flex items-start gap-2"><button class="flex min-h-[44px] flex-1 items-center gap-2 text-left" :disabled="!s.grammar_practice_count" @click="chooseSub(s)"><span class="min-w-0 flex-1"><strong class="block text-sm">{{s.name}}</strong><span class="mt-1 block text-xs text-slate-500">{{s.grammar_practice_count}} ข้อฝึก · {{s.assessment_count}} ข้อประเมิน · เคยเห็น {{subProgress(s)}}</span></span><Icon name="chevron" :size="17"/></button></div><div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2"><label class="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-slate-600"><input type="checkbox" :checked="state.learned.includes(s.id)" :disabled="!s.grammar_practice_count" @change="toggleLearn(s)" class="h-4 w-4 accent-brand"> เรียนเรื่องนี้แล้ว</label><span v-if="hasCurrentMastery(s.id)" class="pill" :class="percent(hasCurrentMastery(s.id))>=80?'!bg-emerald-50 !text-emerald-700':''">ทดสอบใหม่ {{percent(hasCurrentMastery(s.id))}}%</span><span v-else-if="!s.grammar_practice_count" class="text-xs text-slate-500">ยังไม่มีโจทย์พร้อมใช้</span></div></div>
+    <div class="flex items-center justify-between gap-2"><h2 class="font-bold">เลือกหัวข้อย่อย</h2><span class="pill !bg-blue-50 !text-brand" aria-live="polite">{{subtopicSelection.length}} / {{selectableSubtopics.length}} หัวข้อ</span></div>
+    <section class="panel space-y-3">
+     <p class="text-sm text-slate-600">แตะชื่อเรื่องเพื่อฝึกทีละหัวข้อ หรือติ๊กช่องทางซ้ายเพื่อฝึกหลายหัวข้อรวมกัน</p>
+     <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="secondary !min-h-[38px] !px-3 !py-1.5" :disabled="!selectableSubtopics.length" @click="selectSubtopics(selectableSubtopics.map(s=>s.id))">เลือกทั้งหมด</button>
+      <button type="button" class="quiet !min-h-[38px] !px-2 !py-1.5" @click="selectSubtopics([])">ล้างที่เลือก</button>
+      <button class="primary ml-auto !min-h-[38px] !px-3 !py-1.5" :disabled="!subtopicSelection.length" @click="chooseSelected">ฝึกที่เลือก ({{subtopicSelection.length}})</button>
+     </div>
+    </section>
+    <div v-for="s in subtopics" :key="s.id" class="panel !p-3.5" :class="subtopicSelection.includes(s.id)?'!border-brand !bg-blue-50':''"><div class="flex items-start gap-3"><label class="flex min-h-[44px] shrink-0 cursor-pointer items-center"><input type="checkbox" :value="s.id" v-model="subtopicSelection" :disabled="!s.grammar_practice_count" :aria-label="'เลือกฝึก '+s.name" class="h-5 w-5 accent-brand"></label><button class="flex min-h-[44px] flex-1 items-center gap-2 text-left" :disabled="!s.grammar_practice_count" @click="chooseSub(s)"><span class="min-w-0 flex-1"><strong class="block text-sm">{{s.name}}</strong><span class="mt-1 block text-xs text-slate-500">{{s.grammar_practice_count}} ข้อฝึก · {{s.assessment_count}} ข้อประเมิน · เคยเห็น {{subProgress(s)}}</span></span><Icon name="chevron" :size="17"/></button></div><div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2"><label class="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-slate-600"><input type="checkbox" :checked="state.learned.includes(s.id)" :disabled="!s.grammar_practice_count" @change="toggleLearn(s)" class="h-4 w-4 accent-brand"> เรียนเรื่องนี้แล้ว</label><span v-if="hasCurrentMastery(s.id)" class="pill" :class="percent(hasCurrentMastery(s.id))>=80?'!bg-emerald-50 !text-emerald-700':''">ทดสอบใหม่ {{percent(hasCurrentMastery(s.id))}}%</span><span v-else-if="!s.grammar_practice_count" class="text-xs text-slate-500">ยังไม่มีโจทย์พร้อมใช้</span></div></div>
+    <button v-if="subtopicSelection.length" class="primary w-full" @click="chooseSelected">ฝึกหัวข้อย่อยที่เลือก ({{subtopicSelection.length}}) <Icon name="arrow" :size="18"/></button>
    </template>
    <template v-else-if="page==='setup'">
     <button class="quiet !px-0" @click="activeTopic?go('topic'):go('home')"><Icon name="back" :size="18"/> ย้อนกลับ</button><div><p class="label">SET UP PRACTICE</p><h1 class="mt-1 text-2xl font-bold">{{config.label}}</h1><p class="mt-1 text-sm text-slate-500">กำหนดรูปแบบการฝึกก่อนเริ่ม</p></div>
